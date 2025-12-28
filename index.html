@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>像素海鲜市场 - 初始资金版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Press Start 2P', cursive;
+            background-color: #87CEEB;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        /* 像素风阴影与边框 */
+        .pixel-shadow { box-shadow: 4px 4px 0px 0px rgba(0,0,0,0.8); }
+        .pixel-shadow-sm { box-shadow: 2px 2px 0px 0px rgba(0,0,0,0.8); }
+        .pixel-inset { box-shadow: inset 4px 4px 0px 0px rgba(0,0,0,0.2); }
+        .pixel-border { border: 4px solid #000; }
+
+        /* 遮阳棚 */
+        .awning {
+            background: repeating-linear-gradient(45deg, #FF6B6B, #FF6B6B 20px, #ffffff 20px, #ffffff 40px);
+            border-bottom: 4px solid #333;
+        }
+
+        /* 动画类 */
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        
+        @keyframes bounce-slow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        .animate-bounce-slow { animation: bounce-slow 2s infinite; }
+
+        /* 锁住的物品样式 */
+        .locked-item { filter: grayscale(100%) opacity(0.5); cursor: not-allowed; }
+        .locked-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.3); font-size: 24px; color: #fff; }
+
+        /* 价格标签字体 */
+        .price-font { font-family: 'Courier New', Courier, monospace; font-weight: bold; }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col items-center justify-center bg-[#b0e0e6]">
+
+    <!-- 顶部状态栏 -->
+    <div class="w-full max-w-6xl px-4 py-2 flex justify-between items-center z-20">
+        <!-- 等级与经验 -->
+        <div class="flex flex-col items-start">
+            <div class="bg-yellow-400 text-black border-2 border-black px-2 py-1 rounded pixel-shadow text-[10px] mb-1">
+                <i class="fa-solid fa-crown text-white mr-1"></i>
+                <span id="level-display">Lv.1 小摊贩</span>
+            </div>
+            <!-- 经验条 -->
+            <div class="w-24 h-3 bg-gray-600 border-2 border-black relative">
+                <div id="exp-bar" class="h-full bg-green-400 w-0 transition-all duration-500"></div>
+            </div>
+        </div>
+
+        <!-- 难度选择 -->
+        <div class="relative group ml-4">
+            <button id="grade-btn" onclick="toggleGradeMenu()" class="bg-white border-2 border-black px-2 py-1 text-[10px] pixel-shadow hover:bg-gray-100">
+                难度: 幼儿园
+            </button>
+            <div id="grade-menu" class="hidden absolute top-8 left-0 bg-white border-2 border-black p-1 pixel-shadow w-40 z-50">
+                <div onclick="setGrade(0)" class="p-2 hover:bg-gray-200 cursor-pointer text-[10px]">幼儿园 (10以内)</div>
+                <div onclick="setGrade(1)" class="p-2 hover:bg-gray-200 cursor-pointer text-[10px]">一年级 (加减)</div>
+                <div onclick="setGrade(2)" class="p-2 hover:bg-gray-200 cursor-pointer text-[10px]">二年级 (乘法)</div>
+                <div onclick="setGrade(3)" class="p-2 hover:bg-gray-200 cursor-pointer text-[10px]">三年级 (大数)</div>
+                <div onclick="setGrade(4)" class="p-2 hover:bg-gray-200 cursor-pointer text-[10px]">四年级 (混合)</div>
+                <div onclick="setGrade(5)" class="p-2 hover:bg-gray-200 cursor-pointer text-[10px]">五年级 (小数)</div>
+                <div onclick="setGrade(6)" class="p-2 hover:bg-gray-200 cursor-pointer text-[10px]">六年级 (折扣)</div>
+            </div>
+        </div>
+
+        <!-- 资金 -->
+        <div class="flex-1 flex justify-end">
+            <div class="bg-white border-2 border-black px-3 py-1 rounded pixel-shadow-sm flex items-center">
+                <span class="text-green-600 mr-2">$</span>
+                <span id="money-display" class="tracking-widest text-sm">20</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 游戏主容器 -->
+    <div class="relative w-full max-w-6xl h-[85vh] bg-[#f0f8ff] md:rounded-2xl pixel-border pixel-shadow flex flex-col overflow-hidden mt-2">
+        
+        <!-- 遮阳棚 -->
+        <div class="h-8 awning w-full z-10"></div>
+
+        <div class="flex flex-1 overflow-hidden">
+            
+            <!-- 左侧：市场区域 (70%) -->
+            <div class="w-[70%] h-full flex flex-col bg-[#87CEEB] relative p-4 border-r-4 border-black">
+                
+                <!-- 1. 交易柜台 -->
+                <div class="h-[40%] w-full bg-[#DEB887] border-4 border-[#8B4513] rounded-xl relative pixel-shadow flex flex-col justify-end p-4 mb-4">
+                    <div class="absolute top-0 left-0 bg-[#8B4513] text-white text-[10px] px-2 py-1 rounded-br border-b-2 border-r-2 border-black/30">
+                        交易柜台
+                    </div>
+                    <div id="counter-area" class="w-full flex justify-center items-end space-x-4 h-full pb-2">
+                        <!-- JS 渲染柜台物品 -->
+                    </div>
+                    <div class="absolute bottom-0 left-0 w-full h-2 bg-black/10"></div>
+                </div>
+
+                <!-- 2. 库存与功能区 -->
+                <div class="flex-1 bg-white border-4 border-[#4682B4] rounded-t-xl relative flex flex-col pixel-shadow overflow-hidden">
+                    <div class="bg-[#4682B4] text-white text-center py-1 text-xs border-b-4 border-black">
+                        冷藏库存
+                    </div>
+                    
+                    <!-- 库存网格 -->
+                    <div id="inventory-grid" class="flex-1 p-2 grid grid-cols-4 md:grid-cols-6 gap-2 overflow-y-auto content-start bg-[#E0F7FA]">
+                        <!-- JS 渲染库存 -->
+                    </div>
+
+                    <!-- 操作按钮栏 -->
+                    <div class="p-2 bg-[#b0e0e6] border-t-4 border-black flex justify-between">
+                        <!-- 赶海按钮 -->
+                        <button onclick="openFishing()" class="bg-blue-500 hover:bg-blue-600 text-white border-2 border-black px-3 py-2 rounded pixel-shadow-sm text-xs z-10 flex items-center animate-bounce-slow">
+                            <i class="fa-solid fa-water mr-2"></i> 去赶海 (免费)
+                        </button>
+                        
+                        <!-- 进货按钮 -->
+                        <button onclick="openRestockModal()" class="bg-green-500 hover:bg-green-600 text-white border-2 border-black px-3 py-2 rounded pixel-shadow-sm text-xs z-10 flex items-center">
+                            <i class="fa-solid fa-truck mr-2"></i> 进货水果
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：顾客与收银 (30%) -->
+            <div class="w-[30%] bg-[#FFF8DC] flex flex-col relative">
+                
+                <!-- 顾客区 -->
+                <div class="flex-1 flex flex-col items-center justify-center border-b-4 border-black p-2 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
+                    <div id="bubble" class="bg-white p-2 rounded-xl border-2 border-black pixel-shadow-sm mb-4 relative min-w-[100px] text-center">
+                        <div class="text-[8px] text-gray-400 mb-1">我要买:</div>
+                        <div id="customer-needs" class="flex flex-wrap justify-center gap-1"></div>
+                        <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 w-3 h-3 bg-white border-r-2 border-b-2 border-black rotate-45"></div>
+                    </div>
+                    <div id="npc-avatar" class="text-6xl md:text-8xl drop-shadow-md cursor-pointer hover:scale-110 transition-transform">🦁</div>
+                </div>
+
+                <!-- 收银台 -->
+                <div class="h-1/3 bg-gray-200 p-4 flex flex-col justify-center items-center">
+                    <div class="w-full bg-gray-800 h-2 rounded mb-2 border border-white/20"></div>
+                    <button id="checkout-btn" onclick="startCheckout()" disabled class="w-full bg-gray-400 border-b-4 border-gray-600 text-white py-3 rounded text-xs md:text-sm pixel-shadow-sm">
+                        等待配货...
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 进货水果弹窗 (Restock Modal) ================= -->
+    <div id="restock-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center">
+        <div class="bg-[#FFF8DC] w-[95%] max-w-2xl border-4 border-[#8B4513] rounded p-4 pixel-shadow relative">
+            <button onclick="closeRestock()" class="absolute top-2 right-2 text-red-600 font-bold text-xl hover:scale-125 transition">X</button>
+            <h2 class="text-center text-[#8B4513] text-sm border-b-2 border-[#8B4513] pb-2 mb-4">
+                批发市场 <span class="text-[10px] text-gray-500">(等级越高，解锁越多)</span>
+            </h2>
+            
+            <div id="market-list" class="grid grid-cols-3 md:grid-cols-4 gap-4 max-h-[60vh] overflow-y-auto p-2">
+                <!-- JS 动态生成商品列表 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 赶海弹窗 (Fishing Modal) ================= -->
+    <div id="fishing-modal" class="hidden fixed inset-0 z-50 bg-black/90 flex items-center justify-center">
+        <div class="relative w-[95%] max-w-4xl aspect-video bg-[#1e90ff] border-4 border-white rounded overflow-hidden cursor-crosshair shadow-[0_0_50px_rgba(0,100,255,0.5)]">
+            <button onclick="closeFishing()" class="absolute top-2 right-2 bg-red-500 text-white px-3 py-1 border-2 border-black z-50 text-xs font-bold">离开</button>
+            <div class="absolute top-2 left-2 text-white text-[10px] bg-black/40 px-2 py-1 rounded">点击气泡捕捞 (等级越高海鲜越多)</div>
+            
+            <!-- 海洋容器 -->
+            <div id="sea-container" class="w-full h-full relative"></div>
+            
+            <!-- 没钱时的提示 -->
+            <div id="no-money-tip" class="hidden absolute bottom-10 w-full text-center text-yellow-300 font-bold text-lg animate-pulse drop-shadow-md pointer-events-none">
+                你现在身无分文，快抓点海鲜去卖吧！
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 通用计算器 (Calculator) ================= -->
+    <div id="calc-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center backdrop-blur-sm">
+        <div id="calc-box" class="bg-gray-200 border-4 border-gray-600 p-4 rounded-xl pixel-shadow w-80">
+            <div class="bg-[#98FB98] border-4 border-gray-500 p-2 mb-4 pixel-inset h-28 flex flex-col justify-between">
+                <div id="calc-desc" class="text-[10px] text-gray-600 truncate">题目</div>
+                <div id="calc-question" class="text-sm font-bold text-black whitespace-pre-wrap leading-tight text-center my-2">1 + 1 = ?</div>
+                <div class="text-right border-t border-black/10 pt-1">
+                    <span id="calc-input" class="text-2xl font-mono font-bold tracking-widest text-black"></span><span class="animate-pulse">_</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2">
+                <button onclick="inputNum('7')" class="bg-white border-b-4 border-gray-400 p-3 rounded font-bold active:border-b-0 active:translate-y-1">7</button>
+                <button onclick="inputNum('8')" class="bg-white border-b-4 border-gray-400 p-3 rounded font-bold active:border-b-0 active:translate-y-1">8</button>
+                <button onclick="inputNum('9')" class="bg-white border-b-4 border-gray-400 p-3 rounded font-bold active:border-b-0 active:translate-y-1">9</button>
+                <button onclick="inputNum('del')" class="bg-red-200 border-b-4 border-red-400 p-3 rounded text-xs font-bold active:border-b-0 active:translate-y-1 text-red-800">C</button>
+                
+                <button onclick="inputNum('4')" class="bg-white border-b-4 border-gray-400 p-3 rounded font-bold active:border-b-0 active:translate-y-1">4</button>
+                <button onclick="inputNum('5')" class="bg-white border-b-4 border-gray-400 p-3 rounded font-bold active:border-b-0 active:translate-y-1">5</button>
+                <button onclick="inputNum('6')" class="bg-white border-b-4 border-gray-400 p-3 rounded font-bold active:border-b-0 active:translate-y-1">6</button>
+                <button onclick="submitAnswer()" class="row-span-3 bg-green-400 border-b-4 border-green-600 p-2 rounded font-bold active:border-b-0 active:translate-y-1 flex items-center justify-center text-xs">OK</button>
+
+                <button onclick="inputNum('1')" class="bg-white border-b-4 border-gray-400 p-3 rounded font-bold active:border-b-0 active:translate-y-1">1</button>
+                <button onclick="inputNum('2')" class="bg-white border-b-4 border-gray-400 p-3 rounded font-bold active:border-b-0 active:translate-y-1">2</button>
+                <button onclick="inputNum('3')" class="bg-white border-b-4 border-gray-400 p-3 rounded font-bold active:border-b-0 active:translate-y-1">3</button>
+                
+                <button onclick="inputNum('0')" class="col-span-2 bg-white border-b-4 border-gray-400 p-3 rounded font-bold active:border-b-0 active:translate-y-1">0</button>
+                <button onclick="inputNum('.')" class="bg-white border-b-4 border-gray-400 p-3 rounded font-bold active:border-b-0 active:translate-y-1">.</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 升级提示 -->
+    <div id="levelup-toast" class="hidden fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-yellow-400 border-4 border-white text-black p-6 rounded-xl pixel-shadow z-[60] text-center animate-bounce">
+        <div class="text-4xl mb-2">🎉</div>
+        <div class="text-lg font-bold mb-2">店铺升级啦!</div>
+        <div id="levelup-desc" class="text-xs">解锁了新商品</div>
+    </div>
+
+    <script>
+        /* ================= 数据配置 ================= */
+        // unlockLevel: 需要达到的店铺等级才能解锁
+        const ITEMS_DB = {
+            // 海鲜 (type: 'sea') - 免费捕捞
+            101: { id: 101, name: "海星", emoji: "⭐", type: "sea", price: 5, unlockLevel: 1 },
+            102: { id: 102, name: "贝壳", emoji: "🐚", type: "sea", price: 3, unlockLevel: 1 },
+            103: { id: 103, name: "螃蟹", emoji: "🦀", type: "sea", price: 8, unlockLevel: 2 },
+            104: { id: 104, name: "鱿鱼", emoji: "🦑", type: "sea", price: 7, unlockLevel: 3 },
+            105: { id: 105, name: "龙虾", emoji: "🦞", type: "sea", price: 15, unlockLevel: 4 },
+            
+            // 水果 (type: 'fruit') - 花钱进货
+            201: { id: 201, name: "苹果", emoji: "🍎", type: "fruit", basePrice: 4, baseCost: 2, unlockLevel: 1 },
+            202: { id: 202, name: "葡萄", emoji: "🍇", type: "fruit", basePrice: 6, baseCost: 3, unlockLevel: 2 },
+            203: { id: 203, name: "香蕉", emoji: "🍌", type: "fruit", basePrice: 5, baseCost: 2, unlockLevel: 3 },
+            204: { id: 204, name: "西瓜", emoji: "🍉", type: "fruit", basePrice: 10, baseCost: 5, unlockLevel: 4 },
+            205: { id: 205, name: "樱桃", emoji: "🍒", type: "fruit", basePrice: 12, baseCost: 6, unlockLevel: 5 },
+        };
+
+        const LEVEL_CONFIG = {
+            1: { exp: 0, title: "Lv.1 鱼摊", maxItems: 2 },
+            2: { exp: 50, title: "Lv.2 小贩", maxItems: 3 },
+            3: { exp: 150, title: "Lv.3 商店", maxItems: 4 },
+            4: { exp: 300, title: "Lv.4 超市", maxItems: 5 },
+            5: { exp: 500, title: "Lv.5 大亨", maxItems: 6 }
+        };
+
+        const GRADE_CONFIG = {
+            0: { name: "幼儿园", priceMod: 1, float: false },
+            1: { name: "一年级", priceMod: 1, float: false },
+            2: { name: "二年级", priceMod: 1, float: false },
+            3: { name: "三年级", priceMod: 10, float: false },
+            4: { name: "四年级", priceMod: 10, float: false },
+            5: { name: "五年级", priceMod: 0.5, float: true },
+            6: { name: "六年级", priceMod: 10, float: true }
+        };
+
+        let state = {
+            grade: 0,
+            money: 20, // 初始资金修改为20
+            exp: 0,
+            level: 1,
+            inventory: [], // 初始空库存
+            counter: [],
+            customerNeeds: [],
+            math: { target: 0, callback: null }
+        };
+
+        /* ================= 初始化 ================= */
+        function init() {
+            setGrade(0);
+            updateLevel();
+            renderUI();
+        }
+
+        /* ================= 逻辑控制 ================= */
+        
+        // --- 升级系统 ---
+        function addExp(amount) {
+            state.exp += amount;
+            updateLevel();
+        }
+
+        function updateLevel() {
+            let newLevel = 1;
+            for(let lv in LEVEL_CONFIG) {
+                if(state.exp >= LEVEL_CONFIG[lv].exp) {
+                    newLevel = parseInt(lv);
+                }
+            }
+            
+            if(newLevel > state.level) {
+                state.level = newLevel;
+                showLevelUpToast();
+            }
+
+            // 更新UI
+            const cfg = LEVEL_CONFIG[state.level];
+            const nextCfg = LEVEL_CONFIG[state.level + 1];
+            document.getElementById('level-display').innerText = cfg.title;
+            
+            // 经验条
+            const bar = document.getElementById('exp-bar');
+            if (nextCfg) {
+                const prevExp = LEVEL_CONFIG[state.level].exp;
+                const progress = (state.exp - prevExp) / (nextCfg.exp - prevExp) * 100;
+                bar.style.width = `${Math.min(100, Math.max(0, progress))}%`;
+            } else {
+                bar.style.width = '100%'; // 满级
+            }
+        }
+
+        function showLevelUpToast() {
+            const el = document.getElementById('levelup-toast');
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 3000);
+        }
+
+        // --- 难度设置 ---
+        function setGrade(g) {
+            state.grade = g;
+            document.getElementById('grade-btn').innerText = `难度: ${GRADE_CONFIG[g].name}`;
+            document.getElementById('grade-menu').classList.add('hidden');
+            nextCustomer();
+            renderUI();
+        }
+        function toggleGradeMenu() {
+            document.getElementById('grade-menu').classList.toggle('hidden');
+        }
+
+        // --- 价格计算 ---
+        function getPrice(item, type) {
+            let base = (type === 'sell') ? (item.price || item.basePrice) : item.baseCost;
+            if (!base) base = 1;
+            const cfg = GRADE_CONFIG[state.grade];
+            let final = base * cfg.priceMod;
+            return cfg.float ? parseFloat(final.toFixed(2)) : Math.floor(final);
+        }
+
+        /* ================= UI 渲染 ================= */
+        function renderUI() {
+            const isFloat = GRADE_CONFIG[state.grade].float;
+            document.getElementById('money-display').innerText = state.money.toFixed(isFloat ? 2 : 0);
+
+            // 1. 库存渲染
+            const grid = document.getElementById('inventory-grid');
+            grid.innerHTML = '';
+            if (state.inventory.length === 0) {
+                grid.innerHTML = '<div class="col-span-4 text-center text-gray-400 text-[10px] mt-4">空空如也<br>快去赶海或者进货!</div>';
+            } else {
+                let counts = {};
+                state.inventory.forEach(id => counts[id] = (counts[id] || 0) + 1);
+                for (let [id, count] of Object.entries(counts)) {
+                    const item = ITEMS_DB[id];
+                    const div = document.createElement('div');
+                    div.className = "bg-white border-2 border-gray-300 rounded p-1 flex flex-col items-center justify-center cursor-pointer hover:bg-blue-100 active:scale-95 h-14 w-14 relative";
+                    div.onclick = () => moveToCounter(parseInt(id));
+                    div.innerHTML = `
+                        <div class="text-2xl">${item.emoji}</div>
+                        <div class="absolute -top-1 -right-1 bg-blue-500 text-white text-[8px] w-4 h-4 rounded-full flex items-center justify-center">${count}</div>
+                    `;
+                    grid.appendChild(div);
+                }
+            }
+
+            // 2. 柜台渲染
+            const counterArea = document.getElementById('counter-area');
+            counterArea.innerHTML = '';
+            if (state.counter.length === 0) {
+                counterArea.innerHTML = '<span class="text-gray-500 text-xs self-center">点击库存上架商品</span>';
+            } else {
+                state.counter.forEach((id, idx) => {
+                    const item = ITEMS_DB[id];
+                    const p = getPrice(item, 'sell');
+                    const div = document.createElement('div');
+                    div.className = "flex flex-col items-center animate-float cursor-pointer";
+                    div.onclick = () => removeFromCounter(idx);
+                    div.innerHTML = `
+                        <div class="text-4xl drop-shadow-md hover:scale-110 transition">${item.emoji}</div>
+                        <div class="bg-white border border-black px-1 text-[8px] rounded mt-1 shadow price-font">$${p}</div>
+                    `;
+                    counterArea.appendChild(div);
+                });
+            }
+
+            checkOrder();
+        }
+
+        function moveToCounter(id) {
+            const idx = state.inventory.indexOf(id);
+            if (idx > -1) {
+                state.inventory.splice(idx, 1);
+                state.counter.push(id);
+                renderUI();
+            }
+        }
+        function removeFromCounter(idx) {
+            const id = state.counter[idx];
+            state.counter.splice(idx, 1);
+            state.inventory.push(id);
+            renderUI();
+        }
+
+        /* ================= 顾客系统 ================= */
+        function nextCustomer() {
+            state.counter.forEach(id => state.inventory.push(id));
+            state.counter = [];
+            state.customerNeeds = [];
+
+            // 顾客需求数量
+            let count = 2;
+            if (state.grade >= 3) count = 3;
+
+            // 随机生成需求 (只生成当前等级能解锁的物品，防止卡关)
+            const unlockedItems = Object.values(ITEMS_DB).filter(i => i.unlockLevel <= state.level).map(i => i.id);
+            // 如果解锁物品太少，强制包含基础物品
+            const pool = unlockedItems.length > 0 ? unlockedItems : [101, 201];
+
+            for(let i=0; i<count; i++) {
+                state.customerNeeds.push(pool[Math.floor(Math.random()*pool.length)]);
+            }
+
+            // UI
+            const bubble = document.getElementById('customer-needs');
+            bubble.innerHTML = '';
+            state.customerNeeds.forEach(id => {
+                const item = ITEMS_DB[id];
+                bubble.innerHTML += `<div class="text-2xl animate-pulse">${item.emoji}</div>`;
+            });
+            const npcs = ["🐼", "🐯", "🐷", "🐸", "🐵", "🦁", "🐰"];
+            document.getElementById('npc-avatar').innerText = npcs[Math.floor(Math.random()*npcs.length)];
+            
+            checkOrder();
+        }
+
+        function checkOrder() {
+            const btn = document.getElementById('checkout-btn');
+            const cStr = [...state.counter].sort().toString();
+            const nStr = [...state.customerNeeds].sort().toString();
+
+            if (state.counter.length === 0) {
+                btn.disabled = true;
+                btn.innerText = "请配货...";
+                btn.className = "w-full bg-gray-400 border-b-4 border-gray-600 text-white py-3 rounded text-xs md:text-sm pixel-shadow-sm";
+            } else if (cStr === nStr) {
+                btn.disabled = false;
+                btn.innerText = "算账收款!";
+                btn.className = "w-full bg-green-500 hover:bg-green-600 border-b-4 border-green-700 text-white py-3 rounded text-xs md:text-sm pixel-shadow-sm animate-pulse";
+            } else {
+                btn.disabled = true;
+                btn.innerText = "配货错误";
+                btn.className = "w-full bg-red-400 border-b-4 border-red-600 text-white py-3 rounded text-xs md:text-sm pixel-shadow-sm";
+            }
+        }
+
+        function startCheckout() {
+            let total = 0;
+            let qHtml = "";
+            const isFloat = GRADE_CONFIG[state.grade].float;
+
+            state.counter.forEach((id, idx) => {
+                const p = getPrice(ITEMS_DB[id], 'sell');
+                total += p;
+                if(idx > 0) qHtml += " + ";
+                qHtml += `${p}`;
+            });
+            
+            if(isFloat) total = parseFloat(total.toFixed(2));
+            qHtml += " = ?";
+
+            openCalc("顾客应付多少钱?", qHtml, total, () => {
+                state.money += total;
+                if(isFloat) state.money = parseFloat(state.money.toFixed(2));
+                
+                // 增加经验值 (每赚1块钱得1经验，最低5点)
+                addExp(Math.max(5, Math.floor(total)));
+
+                alert(`交易成功! +$${total} (经验 UP!)`);
+                renderUI();
+                nextCustomer();
+            });
+        }
+
+        /* ================= 赶海 (Fishing) ================= */
+        function openFishing() {
+            document.getElementById('fishing-modal').classList.remove('hidden');
+            if(state.money === 0) {
+                document.getElementById('no-money-tip').classList.remove('hidden');
+            } else {
+                document.getElementById('no-money-tip').classList.add('hidden');
+            }
+            spawnFishLoop();
+        }
+        function closeFishing() {
+            document.getElementById('fishing-modal').classList.add('hidden');
+            document.getElementById('sea-container').innerHTML = '';
+        }
+
+        function spawnFishLoop() {
+            if (document.getElementById('fishing-modal').classList.contains('hidden')) return;
+
+            const container = document.getElementById('sea-container');
+            if (container.children.length < 5) { // 限制同屏数量
+                // 随机筛选可用的海鲜 (基于等级)
+                const unlockedSeaItems = Object.values(ITEMS_DB).filter(i => i.type === 'sea' && i.unlockLevel <= state.level);
+                // 如果没有解锁的，默认海星
+                const pool = unlockedSeaItems.length > 0 ? unlockedSeaItems : [ITEMS_DB[101]];
+                
+                const item = pool[Math.floor(Math.random() * pool.length)];
+
+                const fish = document.createElement('div');
+                fish.innerText = item.emoji;
+                fish.style.position = 'absolute';
+                fish.style.fontSize = '40px';
+                fish.style.cursor = 'pointer';
+                fish.style.left = '-60px';
+                fish.style.top = Math.random() * 80 + 10 + '%';
+                
+                // *** 减慢速度: 随机 8s - 12s ***
+                const duration = Math.random() * 4 + 8; 
+                fish.style.transition = `left ${duration}s linear`;
+                
+                // 气泡装饰
+                const bubble = document.createElement('div');
+                bubble.className = "absolute -top-2 -right-2 w-5 h-5 bg-blue-300/40 rounded-full border border-white/50 animate-ping";
+                fish.appendChild(bubble);
+
+                fish.onclick = (e) => {
+                    e.stopPropagation();
+                    state.inventory.push(item.id);
+                    // 捕获特效
+                    fish.style.transition = "transform 0.2s";
+                    fish.style.transform = "scale(0) rotate(360deg)";
+                    setTimeout(() => fish.remove(), 200);
+                    renderUI(); // 实时更新外面的库存
+                };
+
+                container.appendChild(fish);
+                requestAnimationFrame(() => { fish.style.left = '110%'; });
+                setTimeout(() => { if(fish.parentNode) fish.remove(); }, duration * 1000);
+            }
+            setTimeout(spawnFishLoop, 1500); // 生成间隔
+        }
+
+        /* ================= 进货 (Restock) ================= */
+        function openRestockModal() {
+            const list = document.getElementById('market-list');
+            list.innerHTML = '';
+            
+            // 只显示水果类商品
+            const fruitItems = Object.values(ITEMS_DB).filter(i => i.type === 'fruit');
+
+            fruitItems.forEach(item => {
+                const isLocked = state.level < item.unlockLevel;
+                const cost = getPrice(item, 'cost');
+                
+                const card = document.createElement('div');
+                card.className = `bg-white border-2 border-gray-400 p-2 rounded flex flex-col items-center relative ${isLocked ? 'locked-item' : 'hover:border-green-500 cursor-pointer active:scale-95'}`;
+                
+                let content = `
+                    <div class="text-3xl">${item.emoji}</div>
+                    <div class="text-xs mt-1 font-bold">${item.name}</div>
+                    <div class="text-[10px] text-gray-500 price-font">$${cost}/个</div>
+                `;
+
+                if (isLocked) {
+                    content += `<div class="locked-overlay"><i class="fa-solid fa-lock"></i><span class="text-xs ml-1">Lv.${item.unlockLevel}</span></div>`;
+                } else {
+                    card.onclick = () => initiateRestock(item.id);
+                }
+                
+                card.innerHTML = content;
+                list.appendChild(card);
+            });
+
+            document.getElementById('restock-modal').classList.remove('hidden');
+        }
+
+        function closeRestock() {
+            document.getElementById('restock-modal').classList.add('hidden');
+        }
+
+        function initiateRestock(id) {
+            const item = ITEMS_DB[id];
+            const cost = getPrice(item, 'cost');
+            const isFloat = GRADE_CONFIG[state.grade].float;
+            
+            // 进货数量
+            let qty = 3;
+            if(state.grade >= 3) qty = 5;
+            if(state.grade === 0) qty = 2;
+
+            let totalCost = cost * qty;
+            if(state.grade === 6) totalCost = parseFloat((totalCost * 0.8).toFixed(2)); // 6年级打折
+            if(isFloat) totalCost = parseFloat(totalCost.toFixed(2));
+
+            if(state.money < totalCost) {
+                alert("本金不足! 请先去赶海赚钱。");
+                return;
+            }
+
+            closeRestock();
+
+            // 步骤1: 算总价
+            let q1 = "", desc1 = "";
+            if(state.grade <= 1) {
+                desc1 = `买${qty}个${item.name}多少钱?`;
+                for(let i=0; i<qty; i++) {
+                    if(i>0) q1 += " + ";
+                    q1 += cost;
+                }
+                q1 += " = ?";
+            } else if (state.grade === 6) {
+                desc1 = `原价${(cost*qty).toFixed(1)}，打八折(x0.8)是多少?`;
+                q1 = `${(cost*qty).toFixed(1)} × 0.8 = ?`;
+            } else {
+                desc1 = `买${qty}个${item.name} (单价${cost})`;
+                q1 = `${cost} × ${qty} = ?`;
+            }
+
+            openCalc(desc1, q1, totalCost, () => {
+                // 步骤2: 算余额 (幼儿园跳过)
+                if(state.grade === 0) {
+                    doRestock(totalCost, id, qty);
+                    return;
+                }
+
+                const remaining = parseFloat((state.money - totalCost).toFixed(2));
+                setTimeout(() => {
+                    openCalc("付完款还剩多少钱?", `${state.money} - ${totalCost} = ?`, remaining, () => {
+                        doRestock(totalCost, id, qty);
+                    });
+                }, 300);
+            });
+        }
+
+        function doRestock(cost, id, qty) {
+            state.money -= cost;
+            if(GRADE_CONFIG[state.grade].float) state.money = parseFloat(state.money.toFixed(2));
+            
+            for(let i=0; i<qty; i++) state.inventory.push(id);
+            alert(`进货成功! 获得 ${qty} 个${ITEMS_DB[id].emoji}`);
+            renderUI();
+        }
+
+        /* ================= 计算器 ================= */
+        let currInput = "";
+        function openCalc(desc, q, ans, cb) {
+            document.getElementById('calc-modal').classList.remove('hidden');
+            document.getElementById('calc-desc').innerText = desc;
+            document.getElementById('calc-question').innerText = q;
+            document.getElementById('calc-input').innerText = "";
+            currInput = "";
+            state.math.target = ans;
+            state.math.callback = cb;
+        }
+        function inputNum(v) {
+            if(v === 'del') currInput = "";
+            else if(currInput.length < 8) currInput += v;
+            document.getElementById('calc-input').innerText = currInput;
+        }
+        function submitAnswer() {
+            if(!currInput) return;
+            const val = parseFloat(currInput);
+            if(Math.abs(val - state.math.target) < 0.01) {
+                document.getElementById('calc-modal').classList.add('hidden');
+                if(state.math.callback) state.math.callback();
+            } else {
+                const b = document.getElementById('calc-box');
+                b.classList.add('bg-red-200');
+                setTimeout(()=>b.classList.remove('bg-red-200'), 200);
+                currInput = "";
+                document.getElementById('calc-input').innerText = "";
+            }
+        }
+
+        // 启动
+        init();
+
+    </script>
+</body>
+</html>
